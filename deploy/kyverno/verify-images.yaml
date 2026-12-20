@@ -1,0 +1,84 @@
+# Admission control: only signed images with trusted SLSA provenance may run.
+# Install Kyverno first: helm install kyverno kyverno/kyverno -n kyverno --create-namespace
+#
+# Fail closed: failurePolicy: Fail means that if Kyverno cannot reach Sigstore
+# (Fulcio/Rekor) the pod is rejected rather than admitted unverified. See
+# docs/DESIGN.md for the trade-off and the break-glass procedure.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: trustgate-verify-images
+  annotations:
+    policies.kyverno.io/title: Require signed images with SLSA provenance
+spec:
+  validationFailureAction: Enforce
+  failurePolicy: Fail
+  webhookTimeoutSeconds: 30
+  background: false
+  rules:
+    - name: signed-image-with-trusted-provenance
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      exclude:
+        any:
+          - resources:
+              namespaces: [kube-system, kyverno]
+      verifyImages:
+        - imageReferences:
+            - "ghcr.io/s18-01/trustgate*"
+          mutateDigest: true      # rewrite tags to the verified digest
+          verifyDigest: true      # reject tag references that cannot be resolved
+          required: true
+          attestors:
+            - entries:
+                - keyless:
+                    subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                    issuer: "https://token.actions.githubusercontent.com"
+                    rekor:
+                      url: https://rekor.sigstore.dev
+          attestations:
+            - type: https://slsa.dev/provenance/v0.2
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/slsa-framework/slsa-github-generator/.github/workflows/generator_container_slsa3.yml@refs/tags/v[0-9.]+$"
+                        issuer: "https://token.actions.githubusercontent.com"
+                        rekor:
+                          url: https://rekor.sigstore.dev
+              conditions:
+                - all:
+                    - key: "{{ invocation.configSource.uri }}"
+                      operator: AnyIn
+                      value:
+                        - "git+https://github.com/S18-01/trustgate@refs/heads/main"
+                        - "git+https://github.com/S18-01/trustgate@refs/tags/v*"
+---
+# Without this rule an attacker could simply deploy an image from another
+# registry, which the verifyImages rule above would not match at all.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: trustgate-restrict-registries
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: only-trusted-registry
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      exclude:
+        any:
+          - resources:
+              namespaces: [kube-system, kyverno]
+      validate:
+        message: "Images must come from ghcr.io/s18-01/ (trusted, signed release pipeline)."
+        pattern:
+          spec:
+            =(initContainers):
+              - image: "ghcr.io/s18-01/*"
+            containers:
+              - image: "ghcr.io/s18-01/*"

@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrustGate</title>
+<meta name="claude:search" content="Project site for TrustGate, a software supply chain integrity system that signs, attests and verifies container images from commit to running pod. Visitors launch real red-team attacks against a control-room style pipeline panel and see which gate stops each one and why. Includes the threat model, design trade-offs and setup steps.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#eef1f3,#1f2327);--ink:light-dark(#0b0d0e,#eef1f3);--mute:light-dark(#4a535b,#a3adb5);--line:light-dark(#b4bdc4,#30363c);--red:#e8251a;--ok:light-dark(#0b0d0e,#eef1f3);--dark:#0b0d0e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:600;line-height:1.05;margin:0}
+.band{padding-block:clamp(28px,4vw,64px);padding-inline:max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace}pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+a{color:inherit}button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+nav{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;justify-content:space-between;padding:14px max(5vw,16px);background:var(--dark);color:#eef1f3}
+nav b{font-family:"Inter Tight";font-size:20px;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+nav b i{width:14px;height:14px;border-radius:50%;background:var(--red);box-shadow:0 0 0 4px #e8251a33}
+nav div{display:flex;gap:20px;flex-wrap:wrap}nav a{text-decoration:none;color:#c4ccd2;font-size:15px}nav a:hover{color:#fff}
+</style>
+<nav><b><i></i>TrustGate</b><div><a href="#console">Attack console</a><a href="#layers">Enforcement</a><a href="#threats">Threat model</a><a href="#decisions">Decisions</a><a href="https://github.com/S18-01/trustgate">GitHub</a></div></nav>
+
+<style>
+.hero{background:var(--dark);color:#eef1f3;padding-top:clamp(24px,3vw,48px)}
+.hero h1{font-size:clamp(34px,5vw,52px);max-width:16ch}
+.hero p{color:#b9c2c9;max-width:62ch;margin:14px 0 0;font-size:17px}
+.console{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:16px;margin-top:28px}
+@media(max-width:860px){.console{grid-template-columns:minmax(0,1fr)}}
+.attacks{display:flex;flex-direction:column;gap:6px;max-height:620px;overflow:auto;padding-right:4px}
+.atk{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;width:100%;min-height:48px;padding:8px 12px;background:#1a1e22;border:1px solid #2b3137;border-radius:6px;cursor:pointer}
+.atk:hover{border-color:#5b656e}.atk[aria-pressed=true]{background:#eef1f3;color:#0b0d0e;border-color:#eef1f3}
+.atk .id{font-family:"JetBrains Mono";font-size:13px;color:#8d98a1}.atk[aria-pressed=true] .id{color:#4a535b}
+.atk .t{font-size:14.5px;line-height:1.3}.atk .r{font-size:13px;padding:2px 8px;border-radius:99px;border:1px solid currentColor}
+.atk .r.block{color:var(--red)}.atk .r.allow{color:#7fd0a0}.atk .r.live{color:#8d98a1}
+.atk[aria-pressed=true] .r.allow{color:#0b6b3a}
+.readout{background:#eef1f3;color:#0b0d0e;border-radius:10px;padding:clamp(16px,2.4vw,28px);display:flex;flex-direction:column;gap:18px}
+.readout h2{font-size:clamp(24px,3vw,34px)}.readout .sub{color:#4a535b;font-size:15px;margin-top:6px}
+.pipe{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;align-items:stretch}
+@media(max-width:560px){.pipe{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.st{position:relative;background:#d5dbe0;border-radius:6px;padding:10px 6px 8px;text-align:center;font-size:12.5px;line-height:1.2;min-height:78px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;transition:background .25s,color .25s}
+.st svg{width:26px;height:26px}.st.pass{background:#0b0d0e;color:#eef1f3}.st.stop{background:var(--red);color:#fff}.st.idle{opacity:.45}
+.st.stop::after{content:"";position:absolute;inset:-4px;border:2px solid var(--red);border-radius:9px;animation:pulse 1.2s ease-out infinite}
+@keyframes pulse{from{opacity:1}to{opacity:0;transform:scale(1.06)}}
+.verdict{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.lamp{width:56px;height:56px;border-radius:50%;flex:none;display:grid;place-items:center;font:700 13px "Inter Tight";color:#fff}
+.lamp.block{background:var(--red);box-shadow:0 0 0 6px #e8251a2e}.lamp.allow{background:#0b0d0e}.lamp.live{background:#8d98a1}
+.verdict h3{font-size:22px}.verdict p{margin:2px 0 0;color:#4a535b;font-size:15px}
+.finding{background:#0b0d0e;color:#eef1f3;border-radius:6px;padding:12px 14px;font:13.5px/1.5 "JetBrains Mono",monospace}
+.finding b{color:#ff8a80;font-weight:600}
+.kpis{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:6px}.kpis div{font-size:14px;color:#b9c2c9}.kpis strong{display:block;font:600 34px/1 "Inter Tight";color:#fff}
+.note{font-size:13px;color:#8d98a1;margin-top:10px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:24px;align-items:center}
+#g3d{width:100%;height:clamp(260px,30vw,380px);display:block}
+@media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="hero band" id="console"><div class="wrap">
+  <div class="top"><div>
+  <h1>Every image traced from commit to pod</h1>
+  <p>TrustGate signs, attests and verifies container images at build, admission and runtime, then attacks itself. Pick an attack to see which gate stops it, with the exact rule and message the policy engine returns.</p>
+  <div class="kpis" id="kpis"></div></div>
+  <canvas id="g3d" aria-label="3D pipeline: a container travels through nine gates and stops at the gate that blocks the selected attack"></canvas></div>
+  <div class="console">
+    <div class="attacks" id="atklist" role="list" aria-label="Attack scenarios"></div>
+    <div class="readout" aria-live="polite">
+      <div><h2 id="rtitle">Select an attack</h2><div class="sub" id="rreal"></div></div>
+      <div class="pipe" id="pipe"></div>
+      <div class="verdict"><div class="lamp" id="lamp"></div><div><h3 id="vtitle"></h3><p id="vtext"></p></div></div>
+      <div id="rfind"></div>
+    </div>
+  </div>
+  <p class="note">Policy-layer results come from <code>python -m attacks.simulate</code> and run in CI on every commit. Cluster scenarios (C) need a live Kyverno cluster and show as pending until <code>attacks/run_cluster_attacks.sh</code> is run.</p>
+</div></header>
+
+<style>
+.layers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:24px}
+@media(max-width:820px){.layers{grid-template-columns:minmax(0,1fr)}}
+.layer{background:var(--panel);border-radius:10px;padding:22px}
+.layer h3{font-size:22px;margin-bottom:8px}.layer p{margin:0 0 12px;color:var(--mute)}
+.layer ul{margin:0;padding-left:18px}.layer li{margin:4px 0}
+.layer .q{font:600 15px "Inter Tight";color:var(--red);margin-bottom:6px}
+h2.sec{font-size:clamp(28px,3.6vw,40px);max-width:22ch}
+.lead{color:var(--mute);max-width:66ch;margin:10px 0 0}
+</style>
+<section class="band" id="layers"><div class="wrap">
+  <h2 class="sec">Three enforcement points, because each one alone has a gap</h2>
+  <p class="lead">CI can be bypassed by pushing straight to the registry. Admission only runs when a pod starts. Runtime checks find problems after the fact. Together they leave no window.</p>
+  <div class="layers">
+    <div class="layer"><div class="q">Should this commit become a release?</div><h3>Build and CI</h3><p>Evidence is created where the artifact is created.</p><ul><li>Pinned, hashed dependencies; dependency confusion and typosquat checks</li><li>SPDX SBOM (Syft), Grype scan, VEX-aware gate whose decision is attested</li><li>Keyless cosign signature, recorded in Rekor</li><li>SLSA Build L3 provenance from an isolated generator</li></ul></div>
+    <div class="layer"><div class="q">May this pod start?</div><h3>Admission</h3><p>Kyverno verifies before anything runs.</p><ul><li>Signature from the release workflow identity, pinned by subject and issuer</li><li>Provenance from the trusted builder, built from main or a v* tag</li><li>Tags rewritten to verified digests</li><li>Registry allowlist so unmatched images cannot slip past</li><li>Fails closed if Sigstore is unreachable</li></ul></div>
+    <div class="layer"><div class="q">Is anything running that never passed?</div><h3>Runtime</h3><p>A scheduled drift check closes the gap admission leaves.</p><ul><li>Compares running image digests with digests verified in CI</li><li>Flags mutable tag references</li><li>Keeps flagging break-glass exceptions until they are removed</li></ul></div>
+  </div>
+</div></section>
+
+<style>
+.tm{background:var(--dark);color:#eef1f3}
+.tm .lead{color:#b9c2c9}
+table{border-collapse:collapse;width:100%;margin-top:22px;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:12px 10px;border-bottom:1px solid #30363c}
+th{font:600 14px "Inter Tight";color:#8d98a1}
+td:first-child{font-family:"JetBrains Mono";color:#ff8a80;white-space:nowrap}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:#8d98a1;font-family:Inter}.stack td:empty{display:none}}
+</style>
+<section class="band tm" id="threats"><div class="wrap">
+  <h2 class="sec">Threats mapped to the SLSA model and to real incidents</h2>
+  <p class="lead">Each control exists because something like it has happened. The full model, including residual risk, is in docs/THREAT_MODEL.md.</p>
+  <table class="stack"><thead><tr><th>SLSA</th><th>Threat</th><th>Real-world example</th><th>Control</th></tr></thead><tbody id="tmrows"></tbody></table>
+</div></section>
+
+<style>
+.dec{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:24px}
+@media(max-width:760px){.dec{grid-template-columns:minmax(0,1fr)}}
+.d{background:var(--panel);border-radius:10px;padding:22px}.d h3{font-size:20px;margin-bottom:8px}.d p{margin:0;color:var(--mute)}
+.d .cost{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);color:var(--ink);font-size:15px}.d .cost b{color:var(--red)}
+</style>
+<section class="band" id="decisions"><div class="wrap">
+  <h2 class="sec">Design decisions and what they cost</h2>
+  <div class="dec">
+    <div class="d"><h3>Keyless signing</h3><p>No long-lived key in CI to steal. Each signature is bound to the workflow's short-lived OIDC identity and logged in Rekor.</p><div class="cost"><b>Cost:</b> verification must pin the signer identity exactly. A loose regex would accept any GitHub workflow, so scenario C3 signs with an attacker identity to test it.</div></div>
+    <div class="d"><h3>Isolated provenance generator</h3><p>If the build job wrote its own provenance, a compromised build step could forge it. The SLSA generator runs separately and signs with its own pinned identity.</p><div class="cost"><b>Cost:</b> two identities to pin and keep current as the generator version changes.</div></div>
+    <div class="d"><h3>Fail closed during a Sigstore outage</h3><p>If Rekor or Fulcio is unreachable, new pods are rejected. Fail-open would turn any network disruption into a bypass.</p><div class="cost"><b>Cost:</b> availability. Mitigated by a reviewed, expiring break-glass exception that runtime drift keeps flagging until removed.</div></div>
+    <div class="d"><h3>No home-grown cryptography</h3><p>cosign and Kyverno verify signatures, certificates and log inclusion. TrustGate evaluates the contents of evidence they have verified.</p><div class="cost"><b>Cost:</b> two tools to operate instead of one, in exchange for keeping security-critical code in widely reviewed projects.</div></div>
+  </div>
+</div></section>
+
+<style>
+.start{background:var(--panel)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:22px}
+@media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}}
+.code{position:relative;background:var(--dark);color:#eef1f3;border-radius:10px;padding:18px;font-size:14px}
+.code pre{margin:0;line-height:1.6}.code button{position:absolute;top:10px;right:10px;min-height:36px;padding:0 12px;border-radius:6px;border:1px solid #5b656e;background:#1a1e22;color:#eef1f3;cursor:pointer}
+ol{padding-left:20px;margin:0}ol li{margin:8px 0}
+</style>
+<section class="band start"><div class="wrap">
+  <h2 class="sec">Run it</h2>
+  <div class="cols">
+    <div class="code"><button data-copy="q1">Copy</button><pre id="q1">pip install -e ".[test]"
+pytest -q                     # unit tests + red-team suite
+python -m attacks.simulate    # attack table
+
+trustgate deps --requirements requirements.txt
+trustgate vulns --report grype.json --vex vex/x.json
+trustgate provenance --attestation prov.jsonl --digest sha256:...
+trustgate drift --pods pods.json --verified verified.txt</pre></div>
+    <ol>
+      <li>Push to <code>main</code>: the release workflow builds, scans, signs, attests and verifies.</li>
+      <li>Check the builder ID in the verified provenance against <code>policy.json</code>.</li>
+      <li>Install Kyverno on a kind cluster and apply <code>deploy/kyverno/verify-images.yaml</code>.</li>
+      <li>Run <code>attacks/run_cluster_attacks.sh</code> with the signed digest to fill in the C scenarios and admission latency.</li>
+      <li>Schedule <code>scripts/check_drift.sh</code> against the cluster.</li>
+    </ol>
+  </div>
+</div></section>
+
+<style>
+footer{background:var(--dark);color:#8d98a1;font-size:14px}footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between}
+footer a{color:#eef1f3}
+</style>
+<footer class="band"><div class="wrap"><span>TrustGate. Built by Siddharth Muragundla.</span><span><a href="https://github.com/S18-01/trustgate">Source on GitHub</a> · Python, cosign, SLSA, Kyverno, Syft, Grype</span></div></footer>
+
+<script>
+/* Mini3D: a tiny dependency-free 3D renderer (perspective projection, flat shading,
+   painter's-algorithm depth sort) on a 2D canvas. Enough for a few dozen boxes. */
+window.Mini3D = (() => {
+  const hex = h => { h = h.replace("#", ""); if (h.length === 3) h = h.split("").map(c => c + c).join(""); const n = parseInt(h, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+  const shade = (c, k, a) => `rgba(${c.map(v => Math.round(Math.min(255, v * k))).join(",")},${a})`;
+  function box(x, y, z, w, h, d, col, opt = {}) {
+    const X = w / 2, Y = h / 2, Z = d / 2;
+    const v = [[-X, -Y, -Z], [X, -Y, -Z], [X, Y, -Z], [-X, Y, -Z], [-X, -Y, Z], [X, -Y, Z], [X, Y, Z], [-X, Y, Z]].map(p => [p[0] + x, p[1] + y, p[2] + z]);
+    const f = [[0, 1, 2, 3], [5, 4, 7, 6], [4, 0, 3, 7], [1, 5, 6, 2], [3, 2, 6, 7], [4, 5, 1, 0]];
+    return { v, f, col: hex(col), a: opt.a ?? 1, edge: opt.edge, glow: opt.glow };
+  }
+  function rot(p, yaw, pitch) {
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const x = p[0] * cy - p[2] * sy, z = p[0] * sy + p[2] * cy, y = p[1];
+    return [x, y * cp - z * sp, y * sp + z * cp];
+  }
+  const L = (() => { const l = [-0.45, 0.75, -0.5], n = Math.hypot(...l); return l.map(v => v / n); })();
+  function make(canvas) {
+    const ctx = canvas.getContext("2d");
+    let W = 0, H = 0;
+    const fit = () => { const r = canvas.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1); W = r.width; H = r.height; canvas.width = W * dpr; canvas.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+    const ro = new ResizeObserver(fit); ro.observe(canvas); fit();
+    function draw(objs, cam, lines = []) {
+      ctx.clearRect(0, 0, W, H);
+      if (!W || !H) return;
+      const D = cam.dist, f = Math.min(W, H * 1.6) * (cam.zoom || 1);
+      const proj = p => { const q = rot([p[0] - (cam.cx || 0), p[1] - (cam.cy || 0), p[2]], cam.yaw, cam.pitch); const z = q[2] + D; return [W / 2 + q[0] * f / z, H / 2 - q[1] * f / z, z, q]; };
+      for (const ln of lines) {
+        const a = proj(ln[0]), b = proj(ln[1]);
+        ctx.strokeStyle = ln[2]; ctx.lineWidth = ln[3] || 1; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      }
+      const polys = [];
+      for (const o of objs) {
+        const P = o.v.map(proj);
+        for (const face of o.f) {
+          const q = face.map(i => P[i][3]);
+          const u = q[1].map((v, i) => v - q[0][i]), w = q[2].map((v, i) => v - q[0][i]);
+          let n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+          const m = Math.hypot(...n) || 1; n = n.map(v => v / m);
+          if (n[2] > 0) n = n.map(v => -v);
+          const lit = 0.5 + 0.65 * Math.max(0, n[0] * L[0] + n[1] * L[1] + n[2] * L[2]);
+          polys.push({ pts: face.map(i => P[i]), z: face.reduce((s, i) => s + P[i][2], 0) / 4, o, lit });
+        }
+      }
+      polys.sort((a, b) => b.z - a.z);
+      for (const p of polys) {
+        ctx.beginPath(); p.pts.forEach((pt, i) => i ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1])); ctx.closePath();
+        ctx.fillStyle = shade(p.o.col, p.lit, p.o.a); ctx.fill();
+        if (p.o.edge) { ctx.strokeStyle = p.o.edge; ctx.lineWidth = 1; ctx.stroke(); }
+      }
+    }
+    return { draw, size: () => [W, H] };
+  }
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return { box, make, still };
+})();
+
+{
+const cv=document.getElementById("g3d"), R=Mini3D.make(cv), B=Mini3D.box;
+const GX=i=>-8+i*2;
+let st={stop:-1,res:"allow"}, cx=-10.5, t0=performance.now(), shake=0;
+window.TG3D={set(stop,res){st={stop,res};cx=-10.5;shake=0;t0=performance.now();if(Mini3D.still)frame(performance.now())}};
+function frame(now){
+  const target=st.res==="allow"?10.5:GX(st.stop)-1.25;
+  if(Mini3D.still)cx=target;else cx+=(target-cx)*0.035+Math.sign(target-cx)*0.02;
+  if(Math.abs(target-cx)<0.05){cx=target;if(st.res==="block")shake+=0.25}
+  const objs=[B(0,-0.75,0,21.5,0.18,3.4,"#24292e",{edge:"#3a4249"})];
+  for(let i=0;i<9;i++){
+    const x=GX(i),passed=cx>x+0.2,hit=st.stop===i&&Math.abs(cx-(GX(i)-1.25))<0.06;
+    const col=hit?(st.res==="block"?"#e8251a":"#8d98a1"):passed?"#d5dbe0":"#4a535b";
+    objs.push(B(x,0.45,-1.15,0.24,2.2,0.24,col),B(x,0.45,1.15,0.24,2.2,0.24,col),B(x,1.65,0,0.34,0.24,2.6,col));
+    if(hit&&st.res==="block")objs.push(B(x,0.45,0,0.08,2.1,2.1,"#e8251a",{a:0.28}));
+  }
+  const blocked=st.res==="block"&&cx===target, jig=blocked?Math.sin(shake)*0.04*Math.max(0,1-shake/30):0;
+  objs.push(B(cx+jig,0.0,0,1.3,1.2,1.2,blocked?"#ff8a80":"#eef1f3",{edge:"#0b0d0e"}),B(cx+jig,0.62,0,1.32,0.1,1.22,"#0b0d0e"));
+  const yaw=0.3+(Mini3D.still?0:Math.sin(now/5200)*0.1);
+  R.draw(objs,{yaw,pitch:0.44,dist:26,zoom:1.28,cy:0.5});
+  if(!Mini3D.still)requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script>
+<script>
+{
+const DATA=[{"id": "B0", "title": "Legitimate release from main", "real": "baseline: must be allowed", "expect": "allow", "result": "allow", "stage": "verify", "findings": []}, {"id": "B1", "title": "Clean, pinned, hashed requirements", "real": "baseline: must be allowed", "expect": "allow", "result": "allow", "stage": "ci", "findings": []}, {"id": "A1", "title": "Artifact swapped after build", "real": "SolarWinds-style tampering between build and deploy", "expect": "block", "result": "block", "stage": "verify", "findings": [{"rule": "PROV-SUBJECT-MISMATCH", "msg": "attested subject does not match the artifact being deployed (artifact tampered with, or provenance belongs to a different build)"}]}, {"id": "A2", "title": "Built by an untrusted builder (self-hosted runner / attacker workflow)", "real": "Compromised or non-isolated build infrastructure", "expect": "block", "result": "block", "stage": "verify", "findings": [{"rule": "PROV-UNTRUSTED-BUILDER", "msg": "artifact was not produced by an allowed builder"}]}, {"id": "A3", "title": "Built from a fork of the repository", "real": "Malicious pull request / forked source", "expect": "block", "result": "block", "stage": "verify", "findings": [{"rule": "PROV-UNTRUSTED-SOURCE", "msg": "artifact was built from an unapproved repository"}]}, {"id": "A4", "title": "Built from an unreviewed feature branch", "real": "Bypassing code review", "expect": "block", "result": "block", "stage": "verify", "findings": [{"rule": "PROV-UNTRUSTED-REF", "msg": "artifact was built from an unapproved branch or tag"}]}, {"id": "A5", "title": "Dependency confusion via --extra-index-url", "real": "Birsan 2021 (Apple, Microsoft, PayPal)", "expect": "block", "result": "block", "stage": "ci", "findings": [{"rule": "DEP-UNAPPROVED-INDEX", "msg": "package index https://pypi.org/simple is not on the approved list"}, {"rule": "DEP-CONFUSION", "msg": "internal package 'acme-billing' can be resolved from more than one index; a public package with the same name and a higher version would win"}]}, {"id": "A6", "title": "Typosquatted dependency", "real": "e.g. 'reqeusts', 'colourama' style packages on PyPI", "expect": "block", "result": "block", "stage": "ci", "findings": [{"rule": "DEP-TYPOSQUAT", "msg": "'reqeusts' is one or two characters away from popular package(s) ['requests']"}]}, {"id": "A7", "title": "Unpinned dependency picks up a compromised release", "real": "xz-utils 5.6.0/5.6.1 backdoor (CVE-2024-3094), ctx / PyTorch-nightly", "expect": "block", "result": "block", "stage": "ci", "findings": [{"rule": "DEP-UNPINNED", "msg": "'urllib3' is not pinned to an exact version with --hash; a compromised upstream release would be pulled automatically"}]}, {"id": "A8", "title": "Critical CVE suppressed by an unjustified VEX statement", "real": "Abusing exceptions to ship known-vulnerable code", "expect": "block", "result": "block", "stage": "ci", "findings": [{"rule": "VULN-BLOCKED-SEVERITY", "msg": "CVE-2024-3094 (critical) in xz 1.0"}]}, {"id": "A9", "title": "Unsigned image running after admission (policy exception never removed)", "real": "Break-glass deploy left in place", "expect": "block", "result": "block", "stage": "runtime", "findings": [{"rule": "DRIFT-UNVERIFIED-IMAGE", "msg": "prod/api-7d9f/api is running sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, which never passed signature and provenance verification"}]}, {"id": "A10", "title": "Workload pinned to a mutable tag", "real": "Tag re-pointed to a malicious image", "expect": "block", "result": "block", "stage": "runtime", "findings": [{"rule": "DRIFT-MUTABLE-TAG", "msg": "prod/api-7d9f/api references image by tag (ghcr.io/s18-01/trustgate:latest)"}]}];
+const LIVE=[
+ {id:"C1",title:"Unsigned image pushed with a stolen registry token",real:"Registry credential theft",stage:"admit",result:"live",findings:[]},
+ {id:"C2",title:"Image from an untrusted registry",real:"Bypassing the signed pipeline entirely",stage:"admit",result:"live",findings:[]},
+ {id:"C3",title:"Image signed by an attacker's own identity",real:"Anyone can sign with Sigstore",stage:"admit",result:"live",findings:[]},
+ {id:"C4",title:"Transparency log unreachable",real:"Outage used as a bypass (fail-open webhooks)",stage:"admit",result:"live",findings:[]}];
+const ALL=[...DATA,...LIVE];
+const STAGES=[["commit","Commit"],["test","Deps gate"],["build","Build"],["scan","SBOM + vuln gate"],["sign","Sign"],["prov","SLSA L3"],["verify","Verify"],["admit","Admission"],["runtime","Runtime"]];
+const STOP={test:"test",scan:"scan",verify:"verify",admit:"admit",runtime:"runtime",ci:"test"};
+const ICON={commit:'<circle cx="12" cy="12" r="4"/><path d="M2 12h6M16 12h6"/>',test:'<path d="M6 4h12M8 4v6l-4 8a2 2 0 002 3h12a2 2 0 002-3l-4-8V4"/>',build:'<rect x="4" y="7" width="16" height="12" rx="1"/><path d="M8 7V4h8v3"/>',scan:'<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',sign:'<path d="M4 20c4-1 5-7 8-7s1 5 4 5 3-3 4-3"/>',prov:'<path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/>',verify:'<path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',admit:'<rect x="5" y="10" width="14" height="10" rx="1"/><path d="M8 10V7a4 4 0 018 0v3"/>',runtime:'<path d="M3 12h4l3-7 4 14 3-7h4"/>'};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const atks=ALL.filter(a=>a.id[0]!=="B").length, blocked=DATA.filter(a=>a.id[0]==="A"&&a.result==="block").length, base=DATA.filter(a=>a.id[0]==="B");
+document.getElementById("kpis").innerHTML=`<div><strong>${blocked}/${DATA.filter(a=>a.id[0]==="A").length}</strong>policy-layer attacks blocked</div><div><strong>${base.filter(b=>b.result==="allow").length}/${base.length}</strong>legitimate releases allowed</div><div><strong>${LIVE.length}</strong>cluster attacks ready to run live</div>`;
+const list=document.getElementById("atklist");
+list.innerHTML=ALL.map((a,i)=>`<button class="atk" role="listitem" aria-pressed="false" data-i="${i}"><span class="id">${esc(a.id)}</span><span class="t">${esc(a.title)}</span><span class="r ${a.result}">${a.result==="live"?"live run":a.result==="block"?"blocked":"allowed"}</span></button>`).join("");
+const pipe=document.getElementById("pipe");
+function show(i){
+  const a=ALL[i];
+  list.querySelectorAll(".atk").forEach(b=>b.setAttribute("aria-pressed",b.dataset.i==i));
+  document.getElementById("rtitle").textContent=a.title;
+  document.getElementById("rreal").textContent=(a.id[0]==="B"?"Baseline: ":"Real-world analogue: ")+a.real;
+  const stopAt=a.result==="allow"?-1:STAGES.findIndex(s=>s[0]===STOP[a.stage]);
+  pipe.innerHTML=STAGES.map(([k,l],j)=>{const c=stopAt<0?"pass":j<stopAt?"pass":j===stopAt?(a.result==="live"?"pass":"stop"):"idle";return `<div class="st ${c}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg><span>${l}</span></div>`}).join("");
+  const lamp=document.getElementById("lamp");lamp.className="lamp "+a.result;
+  lamp.textContent=a.result==="block"?"STOP":a.result==="allow"?"RUN":"LIVE";
+  const where=STAGES.find(s=>s[0]===STOP[a.stage])?.[1]||"";
+  document.getElementById("vtitle").textContent=a.result==="block"?`Stopped at ${where}`:a.result==="allow"?"Allowed through every gate":`Enforced at ${where} on a live cluster`;
+  document.getElementById("vtext").textContent=a.result==="block"?"The release or deploy is refused, and the rule below is recorded.":a.result==="allow"?"Expected: legitimate releases must not be blocked. False positives are measured too.":"Kyverno is expected to deny this pod. Run attacks/run_cluster_attacks.sh to record the real result and admission latency.";
+  window.TG3D&&TG3D.set(stopAt,a.result);
+  document.getElementById("rfind").innerHTML=a.findings.map(f=>`<div class="finding"><b>${esc(f.rule)}</b><br>${esc(f.msg)}</div>`).join("");
+}
+list.addEventListener("click",e=>{const b=e.target.closest(".atk");if(b)show(+b.dataset.i)});
+show(ALL.findIndex(a=>a.id==="A1"));
+const TM=[["C","Compromised build platform","SolarWinds Orion (2020)","Isolated SLSA L3 generator; builder identity allowlist"],["D","Compromised dependency release","xz-utils backdoor, CVE-2024-3094","Exact pins with --hash; SBOM and vulnerability gate"],["D","Dependency confusion","Birsan (2021)","Index allowlist; no --extra-index-url; internal prefix check"],["D","Typosquatting","reqeusts-style PyPI packages","Edit-distance check against popular packages"],["F","Artifact swapped after build","Registry or CDN tampering","Signed provenance subject must equal deployed digest"],["G","Tag re-pointed","Mutable :latest re-pushed","Digest rewriting at admission; drift flags tags"],["H","Image skipped the pipeline","Stolen registry push token","Signature from release identity; registry allowlist"],["H","Attacker signs with own identity","Any Sigstore user can sign","subjectRegExp and issuer pinned to the workflow"],["–","Compromised GitHub Action","tj-actions/changed-files (2025)","Actions pinned to commit SHAs; per-job permissions"]];
+document.getElementById("tmrows").innerHTML=TM.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("");
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-copy]");if(!b)return;try{await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent);b.textContent="Copied"}catch{b.textContent="Select and copy"}setTimeout(()=>b.textContent="Copy",1600)});
+}
+</script>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</body>
+</html>
