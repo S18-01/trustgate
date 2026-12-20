@@ -108,11 +108,23 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 .reveal{opacity:0;transform:translateY(30px);transition:opacity .8s,transform .8s}
 .reveal.in{opacity:1;transform:none}
 @media(max-width:960px){#hero3d{width:100%;opacity:.45;right:0}.console,.locks,.threats{grid-template-columns:1fr}nav .links a:not(.gh){display:none}.stats{gap:26px}.labels{font-size:8px}}
+
+.sc-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:44px}
+.sc-stat{padding:24px;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.02)}
+.sc-stat b{display:block;font:700 40px/1.05 var(--d);letter-spacing:-.03em;color:var(--cy)}
+.sc-stat span{display:block;margin-top:8px;font-size:14px;color:var(--mut)}
+.sc-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
+.sc-card{padding:22px;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.02);transition:.2s}
+.sc-card:hover{border-color:var(--cy);transform:translateY(-3px)}
+.sc-card h4{font-size:16px;margin-bottom:6px}
+.sc-card p{font-size:14px;color:var(--mut)}
+.sc-note{margin-top:16px;font-size:13px;color:var(--mut)}
+@media(max-width:960px){.sc-stats,.sc-cards{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
 <nav><div class="wrap"><a class="logo" href="#"><i></i>TrustGate</a>
-<div class="links"><a href="#console">Attack console</a><a href="#locks">How it works</a><a href="#threats">Threats</a><a href="#run">Run it</a><a class="gh" href="https://github.com/S18-01/trustgate">GitHub ↗</a></div></div></nav>
+<div class="links"><a href="#console">Attack console</a><a href="#locks">How it works</a><a href="#org">At scale</a><a href="#threats">Threats</a><a href="#run">Run it</a><a class="gh" href="https://github.com/S18-01/trustgate">GitHub ↗</a></div></div></nav>
 
 <header class="hero">
 <canvas id="hero3d" aria-hidden="true"></canvas>
@@ -153,6 +165,13 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 <h3>Catch the drift</h3><p>Running workloads are re-checked for unverified digests and mutable tags.</p>
 <div class="chips"><span class="chip">drift scan</span><span class="chip">break-glass audit</span></div></div>
 </div></div></section>
+
+<section id="org"><div class="wrap">
+<div class="reveal"><span class="eyebrow">At organisation scale</span><h2>Rolled out team by team, not all at once.</h2><p class="sub">Every team moves from audit to warn to enforce on evidence, with owned exceptions that expire and a replay of any policy change before it ships.</p></div>
+<div class="sc-stats"><div class="sc-stat reveal"><b>63 → 1</b><span>critical/high findings after I found my gate wasn't enforcing</span></div><div class="sc-stat reveal"><b>0.11 ms</b><span>p99 policy evaluation, uncached</span></div><div class="sc-stat reveal"><b>20,000</b><span>simulated deploys across 40 teams, 0 misclassified</span></div><div class="sc-stat reveal"><b>3</b><span>signed attestations required per image</span></div></div>
+<div class="sc-cards"><div class="sc-card reveal"><h4>Staged rollout</h4><p>Per-team audit, warn and enforce, with promotion based on volume, time and violation rate.</p></div><div class="sc-card reveal"><h4>Owned exceptions</h4><p>Owner, ticket, one rule, a scope, and an expiry no more than 30 days out. Expired ones stop working.</p></div><div class="sc-card reveal"><h4>Replay first</h4><p>Re-run past deploys under a proposed policy to see exactly who it would block.</p></div><div class="sc-card reveal"><h4>One control plane</h4><p>Every package (SentinelPkg) and model (ModelGuard) in the image is scanned and attested at release.</p></div><div class="sc-card reveal"><h4>Cache + metrics</h4><p>Verification cached per digest and policy; Prometheus counters per team, rule and latency.</p></div><div class="sc-card reveal"><h4>Kyverno per team</h4><p>Generated policies per team plus a catch-all, so new namespaces are never unprotected.</p></div></div>
+<p class="sc-note">Unfixed high CVEs are tracked and block automatically once a fix ships; critical always blocks.</p>
+</div></section>
 
 <section id="threats"><div class="wrap">
 <div class="reveal"><span class="eyebrow">Threat model</span><h2>Built against real incidents.</h2></div>
