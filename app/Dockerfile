@@ -6,6 +6,7 @@ FROM python:3.12-slim
 RUN useradd --uid 10001 --no-create-home appuser
 WORKDIR /app
 COPY server.py .
+COPY models/ ./models/
 USER 10001
 EXPOSE 8080
 ENTRYPOINT ["python", "server.py"]

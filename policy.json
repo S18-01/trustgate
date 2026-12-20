@@ -3,26 +3,56 @@
     "allowed_builders": [
       "https://github.com/slsa-framework/slsa-github-generator/.github/workflows/generator_container_slsa3.yml@refs/tags/v2.1.0"
     ],
-    "allowed_source_repos": ["https://github.com/S18-01/trustgate"],
-    "allowed_refs": ["refs/heads/main", "refs/tags/v*"],
+    "allowed_source_repos": [
+      "https://github.com/S18-01/trustgate"
+    ],
+    "allowed_refs": [
+      "refs/heads/main",
+      "refs/tags/v*"
+    ],
     "allowed_build_types": [
       "https://github.com/slsa-framework/slsa-github-generator/container@v1",
       "https://slsa-framework.github.io/github-actions-buildtypes/workflow/v1"
     ]
   },
   "vulnerabilities": {
-    "block_severities": ["Critical", "High"],
+    "block_severities": [
+      "Critical",
+      "High"
+    ],
     "only_if_fix_available": false
   },
   "dependencies": {
-    "internal_prefixes": ["acme-"],
-    "allowed_indexes": ["https://pypi.internal.example/simple"],
+    "internal_prefixes": [
+      "acme-"
+    ],
+    "allowed_indexes": [
+      "https://pypi.internal.example/simple"
+    ],
     "require_hashes": true,
     "typosquat_max_distance": 2,
     "typosquat_allowlist": []
   },
   "runtime": {
-    "excluded_namespaces": ["kube-system", "kyverno"],
+    "excluded_namespaces": [
+      "kube-system",
+      "kyverno"
+    ],
     "require_digest_reference": true
+  },
+  "attestations": {
+    "required": [
+      {
+        "type": "https://github.com/S18-01/sentinelpkg/predicate/scan/v1",
+        "max_age_days": 30
+      },
+      {
+        "type": "https://github.com/S18-01/modelguard/predicate/scan/v1",
+        "max_age_days": 30
+      }
+    ]
+  },
+  "exceptions": {
+    "max_days": 30
   }
 }

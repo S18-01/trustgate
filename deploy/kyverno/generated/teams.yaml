@@ -1,0 +1,383 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: trustgate-data
+  annotations:
+    policies.kyverno.io/title: "TrustGate supply chain policy (data)"
+    trustgate.dev/generated: "true"
+spec:
+  validationFailureAction: Audit
+  failurePolicy: Fail
+  webhookTimeoutSeconds: 30
+  background: false
+  rules:
+    - name: verified-image
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces:
+                - "data-*"
+                - "etl-*"
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - "kube-system"
+                - "kyverno"
+      verifyImages:
+        - imageReferences: ["ghcr.io/s18-01/trustgate*"]
+          mutateDigest: true
+          verifyDigest: true
+          required: true
+          attestors:
+            - entries:
+                - keyless:
+                    subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                    issuer: "https://token.actions.githubusercontent.com"
+                    rekor:
+                      url: https://rekor.sigstore.dev
+          attestations:
+            - type: https://slsa.dev/provenance/v0.2
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/slsa-framework/slsa-github-generator/.github/workflows/generator_container_slsa3.yml@refs/tags/v[0-9.]+$"
+                        issuer: "https://token.actions.githubusercontent.com"
+                        rekor:
+                          url: https://rekor.sigstore.dev
+              conditions:
+                - all:
+                    - key: "{{ invocation.configSource.uri }}"
+                      operator: AnyIn
+                      value: ["git+https://github.com/S18-01/trustgate@refs/heads/main", "git+https://github.com/S18-01/trustgate@refs/tags/v*"]
+            - type: https://github.com/S18-01/sentinelpkg/predicate/scan/v1
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                        issuer: "https://token.actions.githubusercontent.com"
+              conditions:
+                - all:
+                    - key: "{{ verdict }}"
+                      operator: Equals
+                      value: pass
+            - type: https://github.com/S18-01/modelguard/predicate/scan/v1
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                        issuer: "https://token.actions.githubusercontent.com"
+              conditions:
+                - all:
+                    - key: "{{ verdict }}"
+                      operator: Equals
+                      value: pass
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: trustgate-identity
+  annotations:
+    policies.kyverno.io/title: "TrustGate supply chain policy (identity)"
+    trustgate.dev/generated: "true"
+spec:
+  validationFailureAction: Enforce
+  failurePolicy: Fail
+  webhookTimeoutSeconds: 30
+  background: false
+  rules:
+    - name: verified-image
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces:
+                - "identity-*"
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - "kube-system"
+                - "kyverno"
+      verifyImages:
+        - imageReferences: ["ghcr.io/s18-01/trustgate*"]
+          mutateDigest: true
+          verifyDigest: true
+          required: true
+          attestors:
+            - entries:
+                - keyless:
+                    subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                    issuer: "https://token.actions.githubusercontent.com"
+                    rekor:
+                      url: https://rekor.sigstore.dev
+          attestations:
+            - type: https://slsa.dev/provenance/v0.2
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/slsa-framework/slsa-github-generator/.github/workflows/generator_container_slsa3.yml@refs/tags/v[0-9.]+$"
+                        issuer: "https://token.actions.githubusercontent.com"
+                        rekor:
+                          url: https://rekor.sigstore.dev
+              conditions:
+                - all:
+                    - key: "{{ invocation.configSource.uri }}"
+                      operator: AnyIn
+                      value: ["git+https://github.com/S18-01/trustgate@refs/heads/main", "git+https://github.com/S18-01/trustgate@refs/tags/v*"]
+            - type: https://github.com/S18-01/sentinelpkg/predicate/scan/v1
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                        issuer: "https://token.actions.githubusercontent.com"
+              conditions:
+                - all:
+                    - key: "{{ verdict }}"
+                      operator: Equals
+                      value: pass
+            - type: https://github.com/S18-01/modelguard/predicate/scan/v1
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                        issuer: "https://token.actions.githubusercontent.com"
+              conditions:
+                - all:
+                    - key: "{{ verdict }}"
+                      operator: Equals
+                      value: pass
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: trustgate-ml-platform
+  annotations:
+    policies.kyverno.io/title: "TrustGate supply chain policy (ml-platform)"
+    trustgate.dev/generated: "true"
+spec:
+  validationFailureAction: Audit
+  failurePolicy: Fail
+  webhookTimeoutSeconds: 30
+  background: false
+  rules:
+    - name: verified-image
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces:
+                - "ml-*"
+                - "inference-*"
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - "kube-system"
+                - "kyverno"
+      verifyImages:
+        - imageReferences: ["ghcr.io/s18-01/trustgate*"]
+          mutateDigest: true
+          verifyDigest: true
+          required: true
+          attestors:
+            - entries:
+                - keyless:
+                    subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                    issuer: "https://token.actions.githubusercontent.com"
+                    rekor:
+                      url: https://rekor.sigstore.dev
+          attestations:
+            - type: https://slsa.dev/provenance/v0.2
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/slsa-framework/slsa-github-generator/.github/workflows/generator_container_slsa3.yml@refs/tags/v[0-9.]+$"
+                        issuer: "https://token.actions.githubusercontent.com"
+                        rekor:
+                          url: https://rekor.sigstore.dev
+              conditions:
+                - all:
+                    - key: "{{ invocation.configSource.uri }}"
+                      operator: AnyIn
+                      value: ["git+https://github.com/S18-01/trustgate@refs/heads/main", "git+https://github.com/S18-01/trustgate@refs/tags/v*"]
+            - type: https://github.com/S18-01/sentinelpkg/predicate/scan/v1
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                        issuer: "https://token.actions.githubusercontent.com"
+              conditions:
+                - all:
+                    - key: "{{ verdict }}"
+                      operator: Equals
+                      value: pass
+            - type: https://github.com/S18-01/modelguard/predicate/scan/v1
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                        issuer: "https://token.actions.githubusercontent.com"
+              conditions:
+                - all:
+                    - key: "{{ verdict }}"
+                      operator: Equals
+                      value: pass
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: trustgate-payments
+  annotations:
+    policies.kyverno.io/title: "TrustGate supply chain policy (payments)"
+    trustgate.dev/generated: "true"
+spec:
+  validationFailureAction: Enforce
+  failurePolicy: Fail
+  webhookTimeoutSeconds: 30
+  background: false
+  rules:
+    - name: verified-image
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces:
+                - "payments"
+                - "payments-*"
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - "kube-system"
+                - "kyverno"
+      verifyImages:
+        - imageReferences: ["ghcr.io/s18-01/trustgate*"]
+          mutateDigest: true
+          verifyDigest: true
+          required: true
+          attestors:
+            - entries:
+                - keyless:
+                    subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                    issuer: "https://token.actions.githubusercontent.com"
+                    rekor:
+                      url: https://rekor.sigstore.dev
+          attestations:
+            - type: https://slsa.dev/provenance/v0.2
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/slsa-framework/slsa-github-generator/.github/workflows/generator_container_slsa3.yml@refs/tags/v[0-9.]+$"
+                        issuer: "https://token.actions.githubusercontent.com"
+                        rekor:
+                          url: https://rekor.sigstore.dev
+              conditions:
+                - all:
+                    - key: "{{ invocation.configSource.uri }}"
+                      operator: AnyIn
+                      value: ["git+https://github.com/S18-01/trustgate@refs/heads/main", "git+https://github.com/S18-01/trustgate@refs/tags/v*"]
+            - type: https://github.com/S18-01/sentinelpkg/predicate/scan/v1
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                        issuer: "https://token.actions.githubusercontent.com"
+              conditions:
+                - all:
+                    - key: "{{ verdict }}"
+                      operator: Equals
+                      value: pass
+            - type: https://github.com/S18-01/modelguard/predicate/scan/v1
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                        issuer: "https://token.actions.githubusercontent.com"
+              conditions:
+                - all:
+                    - key: "{{ verdict }}"
+                      operator: Equals
+                      value: pass
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: trustgate-default
+  annotations:
+    policies.kyverno.io/title: "TrustGate supply chain policy (default)"
+    trustgate.dev/generated: "true"
+spec:
+  validationFailureAction: Audit
+  failurePolicy: Fail
+  webhookTimeoutSeconds: 30
+  background: false
+  rules:
+    - name: verified-image
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - "kube-system"
+                - "kyverno"
+                - "data-*"
+                - "etl-*"
+                - "identity-*"
+                - "ml-*"
+                - "inference-*"
+                - "payments"
+                - "payments-*"
+      verifyImages:
+        - imageReferences: ["ghcr.io/s18-01/trustgate*"]
+          mutateDigest: true
+          verifyDigest: true
+          required: true
+          attestors:
+            - entries:
+                - keyless:
+                    subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                    issuer: "https://token.actions.githubusercontent.com"
+                    rekor:
+                      url: https://rekor.sigstore.dev
+          attestations:
+            - type: https://slsa.dev/provenance/v0.2
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/slsa-framework/slsa-github-generator/.github/workflows/generator_container_slsa3.yml@refs/tags/v[0-9.]+$"
+                        issuer: "https://token.actions.githubusercontent.com"
+                        rekor:
+                          url: https://rekor.sigstore.dev
+              conditions:
+                - all:
+                    - key: "{{ invocation.configSource.uri }}"
+                      operator: AnyIn
+                      value: ["git+https://github.com/S18-01/trustgate@refs/heads/main", "git+https://github.com/S18-01/trustgate@refs/tags/v*"]
+            - type: https://github.com/S18-01/sentinelpkg/predicate/scan/v1
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                        issuer: "https://token.actions.githubusercontent.com"
+              conditions:
+                - all:
+                    - key: "{{ verdict }}"
+                      operator: Equals
+                      value: pass
+            - type: https://github.com/S18-01/modelguard/predicate/scan/v1
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                        issuer: "https://token.actions.githubusercontent.com"
+              conditions:
+                - all:
+                    - key: "{{ verdict }}"
+                      operator: Equals
+                      value: pass
+

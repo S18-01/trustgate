@@ -1,0 +1,45 @@
+{
+  "default_mode": "audit",
+  "promotion": {
+    "min_evaluations": 200,
+    "min_days_in_stage": 7,
+    "max_violation_rate": 0.01
+  },
+  "teams": {
+    "payments": {
+      "namespaces": [
+        "payments",
+        "payments-*"
+      ],
+      "mode": "enforce",
+      "owner": "payments-platform",
+      "stage_since": "2026-11-02"
+    },
+    "identity": {
+      "namespaces": [
+        "identity-*"
+      ],
+      "mode": "enforce",
+      "owner": "identity-sre",
+      "stage_since": "2026-11-16"
+    },
+    "ml-platform": {
+      "namespaces": [
+        "ml-*",
+        "inference-*"
+      ],
+      "mode": "warn",
+      "owner": "ml-infra",
+      "stage_since": "2026-12-07"
+    },
+    "data": {
+      "namespaces": [
+        "data-*",
+        "etl-*"
+      ],
+      "mode": "audit",
+      "owner": "data-eng",
+      "stage_since": "2026-12-14"
+    }
+  }
+}

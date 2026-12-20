@@ -2,6 +2,12 @@
 #
 #   test -> build+SBOM+scan+sign -> SLSA L3 provenance (isolated reusable workflow) -> verify
 #
+# One control plane: the build also scans every Python package inside the image
+# with SentinelPkg and every model file with ModelGuard, and attaches both
+# results as signed in-toto attestations. The verify job (and Kyverno in the
+# cluster) refuse an image unless both attestations exist, match its digest,
+# came from this workflow and say "pass".
+#
 # Security notes
 #  * Every job starts from `permissions: {}` and asks only for what it needs.
 #  * Signing is keyless (Sigstore Fulcio + Rekor) using the workflow's OIDC
@@ -93,6 +99,36 @@ jobs:
 
       - uses: sigstore/cosign-installer@v3
 
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: false
+
+      - name: Scan every package in the image (SentinelPkg)
+        env:
+          REF: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+        run: |
+          go install github.com/S18-01/sentinelpkg/cmd/sentinelpkg@main
+          cid=$(docker create "$REF")
+          docker cp "$cid:/usr/local/lib/python3.12/site-packages" image-site
+          docker cp "$cid:/app" image-app
+          docker cp "$cid:/app/models" image-models
+          docker rm "$cid" > /dev/null
+          mkdir -p image-pkgs
+          for d in image-site/*/; do
+            n=$(basename "$d"); case "$n" in *.dist-info|*.egg-info|__pycache__|_distutils_hack) continue;; esac
+            cp -r "$d" "image-pkgs/$n"
+          done
+          cp -r image-app image-pkgs/app
+          sentinelpkg batch image-pkgs --out pkg-scan.jsonl --summary pkg-scan-summary.json || true
+          sentinelpkg attest pkg-scan.jsonl > pkg-predicate.json   # exits 1 (fails the release) unless every package passed
+
+      - name: Scan every model in the image (ModelGuard)
+        run: |
+          pip install "git+https://github.com/S18-01/modelguard@main"
+          modelguard scan image-models
+          modelguard attest image-models > model-predicate.json    # fails closed on unsafe, review or no models
+
       - name: Sign image and attach attestations
         env:
           REF: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
@@ -102,6 +138,19 @@ jobs:
           # Attest the gate decision itself, so the cluster can prove the image passed the gate.
           cosign attest --yes --type https://github.com/S18-01/trustgate/vuln-gate/v1 \
             --predicate vuln-gate.json "$REF"
+          cosign attest --yes --type https://github.com/S18-01/sentinelpkg/predicate/scan/v1 \
+            --predicate pkg-predicate.json "$REF"
+          cosign attest --yes --type https://github.com/S18-01/modelguard/predicate/scan/v1 \
+            --predicate model-predicate.json "$REF"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scan-results
+          path: |
+            pkg-scan.jsonl
+            pkg-scan-summary.json
+            pkg-predicate.json
+            model-predicate.json"
 
   provenance:
     needs: build
@@ -156,7 +205,31 @@ jobs:
             --digest "${{ needs.build.outputs.digest }}"
           echo "${{ needs.build.outputs.digest }}" > verified-digests.txt
 
+      - name: Verify scan attestations (SentinelPkg + ModelGuard) and run admission
+        env:
+          REF: ${{ env.IMAGE }}@${{ needs.build.outputs.digest }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          ID="^https://github.com/${{ github.repository }}/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+          for t in https://github.com/S18-01/sentinelpkg/predicate/scan/v1 https://github.com/S18-01/modelguard/predicate/scan/v1; do
+            cosign verify-attestation "$REF" --type "$t" \
+              --certificate-identity-regexp "$ID" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com --output json
+          done > scans.jsonl
+          trustgate --policy policy.json attestations --attestation scans.jsonl --digest "$DIGEST"
+          # Full admission decision as the cluster would make it, for an enforcing team.
+          python - <<'PY'
+          import json, os
+          lines = lambda p: [json.loads(l) for l in open(p) if l.strip()]
+          req = {"namespace": "payments-api", "image": os.environ["REF"].split("@")[0], "digest": os.environ["DIGEST"],
+                 "provenance": lines("provenance.jsonl"), "attestations": lines("scans.jsonl")}
+          json.dump(req, open("admission-request.json", "w"))
+          PY
+          trustgate --policy policy.json admit --request admission-request.json | tee admission-decision.json
+
       - uses: actions/upload-artifact@v4
         with:
           name: verified-digests
-          path: verified-digests.txt
+          path: |
+            verified-digests.txt
+            admission-decision.json

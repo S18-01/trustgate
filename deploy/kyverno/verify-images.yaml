@@ -54,6 +54,29 @@ spec:
                       value:
                         - "git+https://github.com/S18-01/trustgate@refs/heads/main"
                         - "git+https://github.com/S18-01/trustgate@refs/tags/v*"
+            # Every package and model in the image must have been scanned, by this pipeline, with a passing verdict.
+            - type: https://github.com/S18-01/sentinelpkg/predicate/scan/v1
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                        issuer: "https://token.actions.githubusercontent.com"
+              conditions:
+                - all:
+                    - key: "{{ verdict }}"
+                      operator: Equals
+                      value: pass
+            - type: https://github.com/S18-01/modelguard/predicate/scan/v1
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                        issuer: "https://token.actions.githubusercontent.com"
+              conditions:
+                - all:
+                    - key: "{{ verdict }}"
+                      operator: Equals
+                      value: pass
 ---
 # Without this rule an attacker could simply deploy an image from another
 # registry, which the verifyImages rule above would not match at all.

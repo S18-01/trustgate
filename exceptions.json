@@ -1,0 +1,15 @@
+[
+  {
+    "id": "EXC-0142",
+    "owner": "ml-infra",
+    "reason": "Vendor inference image v3.1 ships a pickled tokenizer; vendor confirmed safetensors in v3.2",
+    "ticket": "SEC-2291",
+    "rule": "MODEL-SCAN-FAILED",
+    "scope": {
+      "namespace": "inference-*",
+      "image": "ghcr.io/s18-01/vendor-infer*"
+    },
+    "created": "2026-12-15",
+    "expires": "2027-01-10"
+  }
+]
