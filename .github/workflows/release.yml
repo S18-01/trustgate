@@ -113,7 +113,7 @@ jobs:
           go install github.com/S18-01/sentinelpkg/cmd/sentinelpkg@main
           SITE=$(docker run --rm --entrypoint python "$REF" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')
           cid=$(docker create "$REF")
-          docker cp "$cid:$SITE" image-site
+          docker cp "$cid:$SITE" image-site 2>/dev/null || mkdir -p image-site   # minimal images may ship no third-party packages
           docker cp "$cid:/app" image-app
           docker cp "$cid:/app/models" image-models
           docker rm "$cid" > /dev/null
