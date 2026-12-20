@@ -1,12 +1,14 @@
-# Pin the base image by digest so the build input is immutable:
-#   docker buildx imagetools inspect python:3.12-slim   (copy the index digest)
-# then change the line below to: FROM python:3.12-slim@sha256:<digest>
-FROM python:3.12-slim
+# Minimal, shell-less base (Wolfi/Chainguard): no perl, util-linux, ncurses or
+# other OS packages the service never uses. On python:3.12-slim the vulnerability
+# gate reported 63 critical/high findings (22 unique CVEs) in such packages, none
+# fixable upstream; this base removes the packages instead of excepting them.
+# Pin by digest for an immutable input:
+#   docker buildx imagetools inspect cgr.dev/chainguard/python:latest
+FROM cgr.dev/chainguard/python:latest
 
-RUN useradd --uid 10001 --no-create-home appuser
 WORKDIR /app
 COPY server.py .
 COPY models/ ./models/
-USER 10001
+USER 65532
 EXPOSE 8080
 ENTRYPOINT ["python", "server.py"]
