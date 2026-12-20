@@ -118,6 +118,7 @@ jobs:
           docker cp "$cid:/app/models" image-models
           docker rm "$cid" > /dev/null
           mkdir -p image-pkgs
+          shopt -s nullglob
           for d in image-site/*/; do
             n=$(basename "$d"); case "$n" in *.dist-info|*.egg-info|__pycache__|_distutils_hack) continue;; esac
             cp -r "$d" "image-pkgs/$n"
