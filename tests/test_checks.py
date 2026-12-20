@@ -122,3 +122,16 @@ def test_cli_exit_codes(tmp_path, capsys):
     assert cli.main(["--policy", policy, "provenance", "--attestation", str(att), "--digest", S.EVIL_DIGEST]) == 1
     assert cli.main(["--policy", policy, "provenance", "--attestation", str(tmp_path / "missing"),
                      "--digest", S.GOOD_DIGEST]) == 2
+
+
+def test_vuln_policy_critical_always_high_only_when_fixable():
+    from trustgate import vulns
+    pol = {"vulnerabilities": {"block_severities": ["Critical", "High"], "always_block_severities": ["Critical"],
+                               "only_if_fix_available": True}}
+    def m(vid, sev, fix):
+        return {"vulnerability": {"id": vid, "severity": sev, "fix": {"state": fix}},
+                "artifact": {"name": "glibc", "version": "2.44", "purl": "pkg:apk/wolfi/glibc@2.44"}}
+    high_unfixed = vulns.evaluate({"matches": [m("CVE-1", "High", "not-fixed")]}, pol)
+    assert high_unfixed.allowed and high_unfixed.findings[0].rule == "VULN-UNFIXED-TRACKED"
+    assert not vulns.evaluate({"matches": [m("CVE-2", "High", "fixed")]}, pol).allowed       # fix shipped: blocks
+    assert not vulns.evaluate({"matches": [m("CVE-3", "Critical", "not-fixed")]}, pol).allowed  # critical: always

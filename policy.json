@@ -20,7 +20,10 @@
       "Critical",
       "High"
     ],
-    "only_if_fix_available": false
+    "always_block_severities": [
+      "Critical"
+    ],
+    "only_if_fix_available": true
   },
   "dependencies": {
     "internal_prefixes": [

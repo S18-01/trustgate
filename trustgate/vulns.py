@@ -43,6 +43,8 @@ def evaluate(grype_report: dict, policy: dict, vex_docs: list[dict] | None = Non
     p = policy.get("vulnerabilities", {})
     blocked = {s.lower() for s in p.get("block_severities", ["Critical", "High"])}
     only_fixable = p.get("only_if_fix_available", False)
+    # Severities that block even when no fix exists (an unpatchable critical still ships nothing).
+    always = {s.lower() for s in p.get("always_block_severities", [])}
 
     if "matches" not in grype_report:
         d.deny("VULN-MALFORMED", "report has no 'matches' key; refusing to assume a clean image")
@@ -64,8 +66,11 @@ def evaluate(grype_report: dict, policy: dict, vex_docs: list[dict] | None = Non
         if (vid, purl) in suppressed:
             d.warn("VULN-VEX-SUPPRESSED", f"{vid} in {a.get('name')} suppressed by VEX", purl=purl)
             continue
-        if only_fixable and not fixable:
-            d.warn("VULN-NO-FIX", f"{vid} ({sev}) in {a.get('name')} has no fix yet", purl=purl)
+        if only_fixable and not fixable and sev not in always:
+            # Not ignored: reported on every run, and it blocks automatically
+            # the moment the scanner sees a fix (fix.state becomes "fixed").
+            d.warn("VULN-UNFIXED-TRACKED", f"{vid} ({sev}) in {a.get('name')} {a.get('version')}: "
+                   "no fix available yet; tracked, blocks once a fix ships", purl=purl)
             continue
         d.deny("VULN-BLOCKED-SEVERITY", f"{vid} ({sev}) in {a.get('name')} {a.get('version')}",
                purl=purl, fixable=fixable)
