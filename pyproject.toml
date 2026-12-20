@@ -15,8 +15,12 @@ test = ["pytest>=8"]
 [project.scripts]
 trustgate = "trustgate.cli:main"
 
+[tool.setuptools]
+packages = ["trustgate"]
+
 [tool.setuptools.package-data]
 trustgate = ["data/*.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
