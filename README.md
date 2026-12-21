@@ -29,6 +29,10 @@ commit ─► test + red-team suite ─► build ─► SBOM (Syft) ─► scan 
           Kyverno admission (signature, provenance, registry) ─► running pod ─► drift check
 ```
 
+[![TrustGate live demo](docs/screenshot.jpg)](https://s18-01.github.io/trustgate/)
+
+*▶ [Open the live demo](https://s18-01.github.io/trustgate/): it runs in your browser, no install needed.*
+
 ## Results
 
 ### Policy layer (offline, runs in CI on every commit)
