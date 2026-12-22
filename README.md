@@ -53,9 +53,16 @@ commit ─► test + red-team suite ─► build ─► SBOM (Syft) ─► scan 
 | A8 | Critical CVE hidden by unjustified VEX | Rubber-stamped exception | blocked | VULN-BLOCKED-SEVERITY |
 | A9 | Unverified image running | Stale break-glass | blocked | DRIFT-UNVERIFIED-IMAGE |
 | A10 | Mutable tag | Tag re-pointed | blocked | DRIFT-MUTABLE-TAG |
+| A11 | Malicious package released by the legitimate pipeline | Mini Shai-Hulud npm worm, 2026 | blocked | PKG-SCAN-FAILED |
 
 These scenarios are regression tests for the policy logic, so they are expected
 to pass. The meaningful evidence is the cluster run below.
+
+A11 is the case provenance cannot catch: the repository, branch and builder are
+all genuine, so the provenance check **allows** it, and the required SentinelPkg
+scan attestation is what blocks it. It assumes the scanner recognises the
+malware and that the release workflow itself is intact; see the residual risks in
+[docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
 
 ### Cluster layer (live Kyverno + Sigstore)
 
@@ -84,7 +91,7 @@ Exit codes: `0` allowed, `1` denied, `2` input error.
 ## Set up the pipeline on your fork
 
 1. Replace `S18-01` / `s18-01` in `policy.json`, `deploy/kyverno/verify-images.yaml` and the workflow if your GitHub owner differs.
-2. Pin the base image in `app/Dockerfile` by digest, and pin every `uses:` in the workflow to a commit SHA (`pinact run` or `ratchet pin`).
+2. Pin the base image in `app/Dockerfile` by digest, and keep every `uses:` in the workflow on a commit SHA (`pinact run` updates them; slsa-github-generator must stay on a version tag).
 3. Push to `main`. The `release` workflow builds, signs, attests and verifies.
 4. After the first run, compare the builder ID and build type in the verified provenance with `policy.json` and adjust if the generator version differs.
 5. Run the cluster attacks with the digest from the run summary.
