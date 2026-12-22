@@ -14,10 +14,11 @@ from __future__ import annotations
 import base64
 import json
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
-from trustgate import deps, drift, provenance, vulns
+from trustgate import attestations, deps, drift, provenance, vulns
 from trustgate.decision import Decision
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -66,6 +67,43 @@ def pods(image_ref: str, image_id: str) -> dict:
         "spec": {"containers": [{"name": "api", "image": image_ref}]},
         "status": {"containerStatuses": [{"name": "api", "image": image_ref, "imageID": image_id}]},
     }]}
+
+
+SCAN_TIME = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+
+
+def scan(ptype: str, digest: str, verdict: str) -> dict:
+    """A signed scan attestation from SentinelPkg or ModelGuard, as cosign prints it."""
+    statement = {
+        "_type": "https://in-toto.io/Statement/v1",
+        "subject": [{"name": "ghcr.io/s18-01/trustgate", "digest": {"sha256": digest.removeprefix("sha256:")}}],
+        "predicateType": ptype,
+        "predicate": {"scanner": {"name": attestations.KNOWN[ptype][1]}, "verdict": verdict,
+                      "scannedAt": SCAN_TIME.strftime("%Y-%m-%dT%H:%M:%SZ")},
+    }
+    return {"payloadType": provenance.INTOTO_PAYLOAD_TYPE,
+            "payload": base64.b64encode(json.dumps(statement).encode()).decode(),
+            "signatures": [{"sig": "verified-by-cosign"}]}
+
+
+def hijacked_pipeline(package_verdict: str = "fail") -> tuple[Decision, Decision]:
+    """Malicious code released by the real pipeline: right repo, branch and builder.
+
+    Returns (provenance decision, scan-attestation decision). Provenance is
+    accurate, so it allows; only the evidence about *content* can object.
+    """
+    prov = provenance.evaluate(slsa_v1(EVIL_DIGEST), EVIL_DIGEST, POLICY)
+    scans = attestations.evaluate([scan(attestations.SENTINELPKG, EVIL_DIGEST, package_verdict),
+                                   scan(attestations.MODELGUARD, EVIL_DIGEST, "pass")],
+                                  EVIL_DIGEST, POLICY, SCAN_TIME)
+    return prov, scans
+
+
+def _hijacked_release() -> Decision:
+    combined = Decision("release")
+    for d in hijacked_pipeline():
+        combined.findings += d.findings
+    return combined
 
 
 @dataclass
@@ -122,6 +160,9 @@ SCENARIOS: list[Scenario] = [
     Scenario("A10", "Workload pinned to a mutable tag", "Tag re-pointed to a malicious image", True, "DRIFT-MUTABLE-TAG",
              lambda: drift.evaluate(pods("ghcr.io/s18-01/trustgate:latest",
                                          f"ghcr.io/s18-01/trustgate@{GOOD_DIGEST}"), {GOOD_DIGEST}, POLICY)),
+    Scenario("A11", "Malicious package released by the legitimate pipeline (valid provenance)",
+             "Mini Shai-Hulud npm worm, May 2026: malware with valid SLSA Build L3 provenance",
+             True, "PKG-SCAN-FAILED", _hijacked_release),
 ]
 
 
