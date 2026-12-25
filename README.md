@@ -112,7 +112,3 @@ See [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) for threats mapped to the SLSA
 threat model, and [docs/DESIGN.md](docs/DESIGN.md) for decisions and trade-offs
 (keyless signing, fail-closed vs fail-open during Sigstore outages, break-glass,
 why TrustGate does not re-implement cryptography).
-
-## License
-
-[MIT](LICENSE)
