@@ -174,6 +174,18 @@ def test_render_kyverno_per_team_and_catch_all():
     assert {"pay", "pay-*", "ml-*", "data-*", "kube-system"} <= set(excl)
     types = [a["type"] for a in by["trustgate-pay"]["spec"]["rules"][0]["verifyImages"][0]["attestations"]]
     assert attestations.SENTINELPKG in types and attestations.MODELGUARD in types
+    assert "https://github.com/S18-01/trustgate/vuln-gate/v1" in types
+    assert "https://spdx.dev/Document" in types
+    gate = next(x for x in by["trustgate-pay"]["spec"]["rules"][0]["verifyImages"][0]["attestations"]
+                if x["type"].endswith("/vuln-gate/v1"))
+    assert gate["conditions"][0]["all"][0] == {"key": "{{ allowed }}", "operator": "Equals", "value": True}
+
+
+def test_static_policy_requires_gate_and_sbom_attestations():
+    docs = list(yaml.safe_load_all(open("deploy/kyverno/verify-images.yaml")))
+    types = [a["type"] for a in docs[0]["spec"]["rules"][0]["verifyImages"][0]["attestations"]]
+    assert "https://github.com/S18-01/trustgate/vuln-gate/v1" in types
+    assert "https://spdx.dev/Document" in types
 
 
 # ---------- org simulation ----------

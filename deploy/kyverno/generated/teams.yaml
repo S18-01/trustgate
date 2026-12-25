@@ -73,6 +73,23 @@ spec:
                     - key: "{{ verdict }}"
                       operator: Equals
                       value: pass
+            - type: https://github.com/S18-01/trustgate/vuln-gate/v1
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                        issuer: "https://token.actions.githubusercontent.com"
+              conditions:
+                - all:
+                    - key: "{{ allowed }}"
+                      operator: Equals
+                      value: true
+            - type: https://spdx.dev/Document
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                        issuer: "https://token.actions.githubusercontent.com"
 ---
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
@@ -148,6 +165,23 @@ spec:
                     - key: "{{ verdict }}"
                       operator: Equals
                       value: pass
+            - type: https://github.com/S18-01/trustgate/vuln-gate/v1
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                        issuer: "https://token.actions.githubusercontent.com"
+              conditions:
+                - all:
+                    - key: "{{ allowed }}"
+                      operator: Equals
+                      value: true
+            - type: https://spdx.dev/Document
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                        issuer: "https://token.actions.githubusercontent.com"
 ---
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
@@ -224,6 +258,23 @@ spec:
                     - key: "{{ verdict }}"
                       operator: Equals
                       value: pass
+            - type: https://github.com/S18-01/trustgate/vuln-gate/v1
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                        issuer: "https://token.actions.githubusercontent.com"
+              conditions:
+                - all:
+                    - key: "{{ allowed }}"
+                      operator: Equals
+                      value: true
+            - type: https://spdx.dev/Document
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                        issuer: "https://token.actions.githubusercontent.com"
 ---
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
@@ -300,6 +351,23 @@ spec:
                     - key: "{{ verdict }}"
                       operator: Equals
                       value: pass
+            - type: https://github.com/S18-01/trustgate/vuln-gate/v1
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                        issuer: "https://token.actions.githubusercontent.com"
+              conditions:
+                - all:
+                    - key: "{{ allowed }}"
+                      operator: Equals
+                      value: true
+            - type: https://spdx.dev/Document
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                        issuer: "https://token.actions.githubusercontent.com"
 ---
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
@@ -380,4 +448,21 @@ spec:
                     - key: "{{ verdict }}"
                       operator: Equals
                       value: pass
+            - type: https://github.com/S18-01/trustgate/vuln-gate/v1
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                        issuer: "https://token.actions.githubusercontent.com"
+              conditions:
+                - all:
+                    - key: "{{ allowed }}"
+                      operator: Equals
+                      value: true
+            - type: https://spdx.dev/Document
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                        issuer: "https://token.actions.githubusercontent.com"
 

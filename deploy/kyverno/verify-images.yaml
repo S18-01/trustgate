@@ -77,6 +77,25 @@ spec:
                     - key: "{{ verdict }}"
                       operator: Equals
                       value: pass
+            # The cluster must be able to prove the image passed the VEX-aware vulnerability gate,
+            # and that an SBOM was produced for it, both signed by the release workflow.
+            - type: https://github.com/S18-01/trustgate/vuln-gate/v1
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                        issuer: "https://token.actions.githubusercontent.com"
+              conditions:
+                - all:
+                    - key: "{{ allowed }}"
+                      operator: Equals
+                      value: true
+            - type: https://spdx.dev/Document
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "^https://github.com/S18-01/trustgate/.github/workflows/release.yml@refs/(heads/main|tags/v.*)$"
+                        issuer: "https://token.actions.githubusercontent.com"
 ---
 # Without this rule an attacker could simply deploy an image from another
 # registry, which the verifyImages rule above would not match at all.

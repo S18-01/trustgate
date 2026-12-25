@@ -7,8 +7,9 @@ own report to the deployer). A catch-all policy covers every namespace not
 claimed by a team at the default mode, so a new namespace is never unprotected.
 
 Every policy requires: a keyless signature from the release workflow, SLSA
-provenance from the isolated generator, and passing SentinelPkg and ModelGuard
-scan attestations signed by the release workflow.
+provenance from the isolated generator, passing SentinelPkg, ModelGuard and
+vulnerability-gate attestations, and an SPDX SBOM attestation, all signed by
+the release workflow.
 """
 from __future__ import annotations
 
@@ -94,6 +95,23 @@ spec:
                     - key: "{{{{ verdict }}}}"
                       operator: Equals
                       value: pass
+            - type: https://github.com/S18-01/trustgate/vuln-gate/v1
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "{release_identity}"
+                        issuer: "https://token.actions.githubusercontent.com"
+              conditions:
+                - all:
+                    - key: "{{{{ allowed }}}}"
+                      operator: Equals
+                      value: true
+            - type: https://spdx.dev/Document
+              attestors:
+                - entries:
+                    - keyless:
+                        subjectRegExp: "{release_identity}"
+                        issuer: "https://token.actions.githubusercontent.com"
 """
 
 
